@@ -1,0 +1,24 @@
+[project]
+name = "pfof-sim"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Carlos", email = "carlosperezcantalapiedra23@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "mesa[rec]>=3.5.2",
+]
+
+[project.scripts]
+pfof-sim = "pfof_sim:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
