@@ -28,6 +28,9 @@ class ModeloPFOF(mesa.Model):
         valor_inicial: float = 100.0,
         rng=None,
     ):
+        # La semilla llega como texto desde la interfaz (campo "Semilla")
+        if isinstance(rng, str):
+            rng = int(rng.strip()) if rng.strip() else None
         super().__init__(rng=rng)
         self.p_salto = p_salto
         self.tam_salto = tam_salto

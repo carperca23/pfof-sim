@@ -75,6 +75,41 @@ def mostrar(fig):
 
 
 # ----------------------------------------------------------------------
+# Resumen (los sliders no muestran su valor: esta tarjeta sí)
+# ----------------------------------------------------------------------
+@solara.component
+def Resumen(model):
+    update_counter.get()
+    p_operar = model.particulares[0].p_operar if len(model.particulares) else 0.0
+    n_ops = len(model.bolsa.registro_operaciones)
+    n_msgs = model.bolsa.n_mensajes_recibidos + model.bolsa.n_mensajes_enviados
+
+    def tile(valor, etiqueta):
+        return f'<div class="kpi"><div class="kv">{valor}</div><div class="ke">{etiqueta}</div></div>'
+
+    params = " &nbsp;·&nbsp; ".join([
+        f"{len(model.particulares)} particulares",
+        f"prob. operar {p_operar:.2f}",
+        f"margen {model.creador.margen:.2f} €",
+        f"prob. salto {model.p_salto:.2f}",
+        f"salto {model.tam_salto:.2f} €",
+    ])
+    solara.HTML(tag="div", unsafe_innerHTML=(
+        CSS_TABLA
+        + f'<div class="n" style="margin-bottom:6px">Parámetros en uso: {params}</div>'
+        + '<div class="kgrid">'
+        + tile(model.steps, "Step")
+        + tile(f"{model.valor_real:.2f} €", "Valor real")
+        + tile(f"{model.coste_medio_particulares():.3f} €", "Coste medio particular")
+        + tile(f"{model.creador.beneficio:+.2f} €", "Beneficio creador")
+        + tile(f"{model.creador.acciones:+d}", "Inventario creador")
+        + tile(n_ops, "Operaciones")
+        + tile(n_msgs, "Mensajes")
+        + "</div>"
+    ))
+
+
+# ----------------------------------------------------------------------
 # Pestaña 0: mercado
 # ----------------------------------------------------------------------
 @solara.component
@@ -164,6 +199,10 @@ def Creador(model):
 # ----------------------------------------------------------------------
 CSS_TABLA = """
 <style>
+.kgrid {display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:8px; font-family:sans-serif; margin-bottom:4px;}
+.kpi {background:#F6F5F0; border:1px solid #E5E3DC; border-radius:8px; padding:8px 10px;}
+.kv {font-size:17px; color:#2C2C2A;}
+.ke {font-size:11px; color:#888780; margin-top:2px;}
 .t {width:100%; border-collapse:collapse; font-size:13px; font-family:sans-serif;}
 .t th {text-align:left; color:#5F5E5A; font-weight:500; padding:4px 8px; border-bottom:1px solid #D3D1C7;}
 .t td {padding:3px 8px; border-bottom:1px solid #F1EFE8; color:#2C2C2A;}
@@ -272,23 +311,23 @@ model_params = {
     "rng": {"type": "InputText", "value": 42, "label": "Semilla"},
     "n_particulares": {
         "type": "SliderInt", "value": 50, "min": 1, "max": 200, "step": 1,
-        "label": "Nº de particulares",
+        "label": "Particulares",
     },
     "p_operar": {
         "type": "SliderFloat", "value": 0.1, "min": 0.01, "max": 1.0, "step": 0.01,
-        "label": "Prob. de operar por step",
+        "label": "Prob. de operar",
     },
     "margen": {
         "type": "SliderFloat", "value": 0.05, "min": 0.01, "max": 0.5, "step": 0.01,
-        "label": "Margen del creador de mercado (avaricia)",
+        "label": "Margen / avaricia (€)",
     },
     "p_salto": {
         "type": "SliderFloat", "value": 0.02, "min": 0.0, "max": 0.2, "step": 0.01,
-        "label": "Prob. de salto del valor real",
+        "label": "Prob. de salto",
     },
     "tam_salto": {
         "type": "SliderFloat", "value": 0.5, "min": 0.1, "max": 2.0, "step": 0.1,
-        "label": "Tamaño del salto",
+        "label": "Tamaño del salto (€)",
     },
 }
 
@@ -297,8 +336,9 @@ modelo = ModeloPFOF()
 page = SolaraViz(
     modelo,
     components=[
-        (Precios, 0), (Volumen, 0), (Coste, 0), (Creador, 0),
-        (UltimasOperaciones, 1), (FlujoMensajes, 1), (MensajesPorStep, 1), (Posiciones, 1),
+        (Resumen, 0), (Precios, 0), (Volumen, 0), (Coste, 0), (Creador, 0),
+        (Resumen, 1), (UltimasOperaciones, 1), (FlujoMensajes, 1),
+        (MensajesPorStep, 1), (Posiciones, 1),
     ],
     model_params=model_params,
     name="Simulación PFOF – MVP",
