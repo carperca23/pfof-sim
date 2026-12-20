@@ -32,7 +32,7 @@ def lado_contrario(lado: Lado) -> Lado:
 
 
 class Bolsa:
-    def __init__(self, id_bolsa: int = 0):
+    def __init__(self, id_bolsa: int = 0, log: deque | None = None):
         self.id = id_bolsa
         self.paso = 0
 
@@ -52,7 +52,8 @@ class Bolsa:
         # Registro de auditoría: la bolsa sí sabe quién ha operado.
         # Solo se usa para medir y visualizar; los agentes no lo ven.
         self.registro_operaciones: list[dict] = []
-        self.log_mensajes: deque[dict] = deque(maxlen=500)   # últimos mensajes
+        # Últimos mensajes. El modelo puede pasar un log compartido con otros centros (fase 3)
+        self.log_mensajes: deque[dict] = log if log is not None else deque(maxlen=500)
         self.conteo_paso: Counter = Counter()                 # contadores del step actual
 
     # ------------------------------------------------------------------

@@ -3,6 +3,8 @@ Mensajes entre agentes, inspirados en los protocolos de Nasdaq.
  
 - OUCH (privados, agente <-> bolsa): EnterOrder, Executed, Rejected
 - ITCH (públicos, bolsa -> todos):   AddOrder, OrderExecuted
+- FIX  (privados, fuera de bolsa, fase 3): particular <-> bróker <-> internalizador.
+  Reutiliza EnterOrder, Executed y Rejected, y añade PagoFlujo.
  
 Versión mínima: sin formato binario y sin latencia.
 Los mensajes son inmutables (frozen): una vez enviados no se modifican.
@@ -65,3 +67,12 @@ class OrderExecuted(Mensaje):
     precio: float
     cantidad: int
     lado: Lado   # lado de quien llegó (compraba o vendía)
+
+
+# ---------- FIX: privados, fuera de bolsa (fase 3, PFOF) ----------
+
+@dataclass(frozen=True, kw_only=True)
+class PagoFlujo(Mensaje):
+    """Internalizador -> bróker: pago por el flujo de órdenes recibido en el step."""
+    acciones: int    # acciones ejecutadas que se pagan
+    importe: float   # total pagado (€)

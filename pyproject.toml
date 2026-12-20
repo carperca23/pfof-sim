@@ -1,7 +1,7 @@
 [project]
 name = "pfof-sim"
 version = "0.1.0"
-description = "Add your description here"
+description = "Simulación basada en agentes del pago por flujo de órdenes (PFOF)"
 readme = "README.md"
 authors = [
     { name = "Carlos", email = "carlosperezcantalapiedra23@gmail.com" }
