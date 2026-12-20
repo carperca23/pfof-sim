@@ -86,23 +86,29 @@ Todos los comandos se ejecutan desde la raíz del proyecto.
 uv run solara run app.py
 ```
 
-Abre <http://localhost:8765> (se abre solo en la mayoría de sistemas). En la página puedes:
+Abre <http://localhost:8765> (se abre solo en la mayoría de sistemas).
 
-- Ajustar los parámetros en la barra lateral y pulsar **Reset** para aplicarlos:
-  - semilla, número de particulares y probabilidad de operar;
-  - margen del creador de mercado;
-  - probabilidad y tamaño de los saltos del valor real;
-  - de la fase 2: número de informados y su probabilidad de reacción, si el creador conoce el
-    valor real, impacto y margen adaptativo;
-  - de la fase 3: cuota de PFOF (proporción de particulares que son clientes del bróker),
-    mejora de precio del internalizador y pago por flujo.
-- Avanzar paso a paso (**Step**) o en continuo (**Play** / **Pause**).
+![Interfaz de la simulación](docs/img/interfaz.png)
+
+En la página puedes:
+
+- Ajustar los parámetros en la barra lateral. Están agrupados por fase, cada slider muestra su
+  valor y tiene debajo una línea que explica qué hace. Los cambios se aplican al pulsar
+  **Reset**; hasta entonces aparece un aviso de cambios sin aplicar.
+  - **Mercado**: semilla, número de particulares y probabilidad de operar, margen base del
+    creador de mercado, y probabilidad y tamaño de los saltos del valor real.
+  - **Información asimétrica (fase 2)**: número de informados y su probabilidad de reacción,
+    si el creador conoce el valor real, impacto y margen adaptativo.
+  - **Pago por flujo de órdenes (fase 3)**: cuota de clientes del bróker, mejora de precio del
+    internalizador y pago por flujo.
+- Avanzar paso a paso (**Step**) o en continuo (**Play** / **Pause**). *Steps por refresco*
+  indica cuántos steps avanza cada clic o cada refresco: súbelo para ir más rápido.
 - Cambiar de pestaña:
   - **Mercado**: precios y operaciones (con la estimación del creador y las operaciones
     internalizadas), volumen en bolsa y fuera, sobrecoste del particular por canal, quién gana
     y quién pierde, y beneficio e inventario del creador de mercado.
-  - **Detalle**: últimas operaciones (en bolsa o fuera), flujo de mensajes OUCH/ITCH/FIX,
-    mensajes por step y posición de cada inversor.
+  - **Mensajes y detalle**: últimas operaciones (en bolsa o fuera), flujo de mensajes
+    OUCH/ITCH/FIX, mensajes por step y posición de cada inversor.
 
 Para usar otro puerto: `uv run solara run app.py --port 8800`.
 
@@ -111,9 +117,13 @@ valor real*, pulsa **Reset** y luego **Play**. Después repite con *Margen adapt
 compara la gráfica de quién gana y quién pierde.
 
 **Para ver el efecto del PFOF:** con la misma configuración y el margen adaptativo marcado,
-sube la *Cuota PFOF* a 0,5 y pulsa **Reset**. Compara el coste de los clientes del bróker con
-el de los clientes de la bolsa, y luego mira qué pasa con el margen de la bolsa con una cuota
-de 1,0.
+sube la *Cuota de clientes del bróker* al 50 % y pulsa **Reset**. Compara el coste de los
+clientes del bróker con el de los clientes de la bolsa, y luego mira qué pasa con el margen de
+la bolsa con una cuota del 100 %.
+
+La memoria explica con capturas lo que se ve en cada uno de estos escenarios (secciones 9 a
+11). Para regenerar las capturas, con la app en marcha:
+`uv run --with playwright python scripts/capturas.py` (necesita Google Chrome).
 
 ### Simulación rápida en la terminal
 
@@ -176,8 +186,12 @@ pfof-sim/
 │   └── __init__.py   # Comando `pfof-sim` (simulación en terminal)
 ├── app.py            # Visualización interactiva con Solara
 ├── experimentos.py   # Barrido de parámetros por lotes
+├── scripts/
+│   └── capturas.py   # Regenera las capturas de la interfaz (docs/img)
 ├── tests/            # Tests de la bolsa, los agentes, el modelo y las fases 2 y 3
-└── docs/memoria.md   # Memoria del proyecto
+└── docs/
+    ├── memoria.md    # Memoria del proyecto
+    └── img/          # Capturas de la interfaz usadas en la memoria
 ```
 
 ## Parámetros del modelo

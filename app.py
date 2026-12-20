@@ -4,16 +4,17 @@ Visualización en tiempo real del modelo.
 Ejecutar desde la raíz del proyecto:
     uv run solara run app.py
 
-Pestaña 0 (Mercado):   precios y operaciones, volumen, coste del particular (por canal),
-                       quién gana y quién pierde, creador de mercado
-Pestaña 1 (Detalle):   últimas operaciones, flujo de mensajes, mensajes por step, posiciones
+Barra lateral:              controles (reset, play, step) y parámetros agrupados por fase
+Pestaña Mercado:            precios y operaciones, volumen, coste del particular (por canal),
+                            quién gana y quién pierde, creador de mercado
+Pestaña Mensajes y detalle: últimas operaciones, flujo de mensajes, mensajes por step, posiciones
 """
 import html
 
 import solara
 from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
-from mesa.visualization import SolaraViz
+from mesa.visualization.solara_viz import ModelController
 from mesa.visualization.utils import update_counter
 
 from pfof_sim.mensajes import (
@@ -84,11 +85,15 @@ def ventana(df):
 
 
 def mostrar(fig):
+    for ax in fig.axes:
+        izq, der = ax.get_xlim()
+        if der - izq < 1.5:          # al principio solo hay un step: eje razonable
+            ax.set_xlim(-0.5, 10)
     solara.FigureMatplotlib(fig, format="svg")
 
 
 # ----------------------------------------------------------------------
-# Resumen (los sliders no muestran su valor: esta tarjeta sí)
+# Resumen: parámetros del modelo en marcha y cifras clave
 # ----------------------------------------------------------------------
 @solara.component
 def Resumen(model):
@@ -394,74 +399,165 @@ def Posiciones(model):
 
 
 # ----------------------------------------------------------------------
-# Parámetros y página
+# Parámetros
 # ----------------------------------------------------------------------
-model_params = {
-    "rng": {"type": "InputText", "value": 42, "label": "Semilla"},
-    "n_particulares": {
-        "type": "SliderInt", "value": 50, "min": 1, "max": 200, "step": 1,
-        "label": "Particulares",
-    },
-    "p_operar": {
-        "type": "SliderFloat", "value": 0.1, "min": 0.01, "max": 1.0, "step": 0.01,
-        "label": "Prob. de operar",
-    },
-    "margen": {
-        "type": "SliderFloat", "value": 0.05, "min": 0.01, "max": 0.5, "step": 0.01,
-        "label": "Margen / avaricia (€)",
-    },
-    "p_salto": {
-        "type": "SliderFloat", "value": 0.02, "min": 0.0, "max": 0.2, "step": 0.01,
-        "label": "Prob. de salto",
-    },
-    "tam_salto": {
-        "type": "SliderFloat", "value": 0.5, "min": 0.1, "max": 2.0, "step": 0.1,
-        "label": "Tamaño del salto (€)",
-    },
-    # Fase 2
-    "n_informados": {
-        "type": "SliderInt", "value": 0, "min": 0, "max": 30, "step": 1,
-        "label": "Informados",
-    },
-    "p_reaccion": {
-        "type": "SliderFloat", "value": 0.3, "min": 0.05, "max": 1.0, "step": 0.05,
-        "label": "Prob. de reacción del informado",
-    },
-    "creador_conoce_valor": {
-        "type": "Checkbox", "value": True, "label": "El creador conoce el valor real",
-    },
-    "impacto": {
-        "type": "SliderFloat", "value": 0.01, "min": 0.001, "max": 0.05, "step": 0.001,
-        "label": "Impacto (€ por acción de desequilibrio)",
-    },
-    "margen_adaptativo": {
-        "type": "Checkbox", "value": False, "label": "Margen adaptativo",
-    },
-    # Fase 3
-    "cuota_pfof": {
-        "type": "SliderFloat", "value": 0.0, "min": 0.0, "max": 1.0, "step": 0.05,
-        "label": "Cuota PFOF (clientes del bróker)",
-    },
-    "mejora_precio": {
-        "type": "SliderFloat", "value": 0.01, "min": 0.0, "max": 0.3, "step": 0.01,
-        "label": "Mejora de precio del internalizador (€)",
-    },
-    "pago_flujo": {
-        "type": "SliderFloat", "value": 0.01, "min": 0.0, "max": 0.1, "step": 0.005,
-        "label": "Pago por flujo (€ por acción)",
-    },
-}
+# (nombre, etiqueta, mínimo, máximo, paso, valor por defecto, formato, ayuda)
+GRUPOS = [
+    ("Mercado", [
+        ("n_particulares", "Particulares", 1, 200, 1, 50, "{:d}",
+         "Inversores minoristas que operan al azar."),
+        ("p_operar", "Probabilidad de operar", 0.01, 1.0, 0.01, 0.1, "{:.2f}",
+         "Probabilidad de que cada particular envíe una orden en un step."),
+        ("margen", "Margen base del creador", 0.01, 0.5, 0.01, 0.05, "{:.2f} €",
+         "Distancia entre el valor estimado y cada precio cotizado."),
+        ("p_salto", "Probabilidad de salto", 0.0, 0.2, 0.01, 0.02, "{:.2f}",
+         "Probabilidad de que el valor real cambie en un step."),
+        ("tam_salto", "Tamaño del salto", 0.1, 2.0, 0.1, 0.5, "{:.1f} €",
+         "Cuánto sube o baja el valor real cuando hay salto."),
+    ]),
+    ("Información asimétrica (fase 2)", [
+        ("n_informados", "Inversores informados", 0, 30, 1, 0, "{:d}",
+         "Conocen el valor real y solo operan cuando el precio está mal."),
+        ("p_reaccion", "Probabilidad de reacción", 0.05, 1.0, 0.05, 0.3, "{:.2f}",
+         "Probabilidad de que un informado actúe en un step."),
+        ("creador_conoce_valor", "El creador conoce el valor real", None, None, None, True,
+         None, "Desactívalo para que lo estime a partir del flujo de órdenes."),
+        ("impacto", "Impacto en la estimación", 0.001, 0.05, 0.001, 0.01, "{:.3f} €/acción",
+         "Cuánto mueve el creador su estimación por cada acción de desequilibrio."),
+        ("margen_adaptativo", "Margen adaptativo", None, None, None, False, None,
+         "El creador ensancha el margen cuando detecta flujo informado."),
+    ]),
+    ("Pago por flujo de órdenes (fase 3)", [
+        ("cuota_pfof", "Cuota de clientes del bróker", 0.0, 1.0, 0.05, 0.0, "{:.0%}",
+         "Parte de los particulares que envían sus órdenes al bróker con PFOF."),
+        ("mejora_precio", "Mejora de precio", 0.0, 0.3, 0.01, 0.01, "{:.2f} €",
+         "Cuánto mejora el internalizador el precio de la bolsa."),
+        ("pago_flujo", "Pago por flujo", 0.0, 0.1, 0.005, 0.01, "{:.3f} €/acción",
+         "Lo que el internalizador paga al bróker por cada acción."),
+    ]),
+]
 
-modelo = ModeloPFOF()
+SEMILLA = 42
+DEFECTO = {"rng": SEMILLA} | {nombre: defecto for _, params in GRUPOS
+                              for nombre, _, _, _, _, defecto, _, _ in params}
 
-page = SolaraViz(
-    modelo,
-    components=[
-        (Resumen, 0), (Precios, 0), (Volumen, 0), (Coste, 0), (Reparto, 0), (Creador, 0),
-        (Resumen, 1), (UltimasOperaciones, 1), (FlujoMensajes, 1),
-        (MensajesPorStep, 1), (Posiciones, 1),
-    ],
-    model_params=model_params,
-    name="Simulación PFOF",
-)
-page  # noqa: B018
+CSS_PANEL = """
+<style>
+.param {margin: 2px 0 10px;}
+.param-cab {display:flex; justify-content:space-between; align-items:baseline;
+            font-family:sans-serif; font-size:14px; color:#2C2C2A;}
+.param-valor {font-weight:600; color:#534AB7; font-variant-numeric:tabular-nums;}
+.param-ayuda {font-family:sans-serif; font-size:11.5px; color:#888780; line-height:1.3;}
+.grupo {font-family:sans-serif; font-size:12px; font-weight:600; letter-spacing:.04em;
+        text-transform:uppercase; color:#5F5E5A; margin:14px 0 6px;
+        border-bottom:1px solid #E5E3DC; padding-bottom:3px;}
+.param .v-input__details {display:none;}
+.param .v-checkbox .v-selection-control {min-height:36px; height:36px;}
+.param .v-checkbox .v-label {font-size:14px; color:#2C2C2A; opacity:1;}
+.controles {margin-top:14px;}
+</style>
+"""
+
+
+@solara.component
+def Deslizador(etiqueta, valor, on_valor, minimo, maximo, paso, formato, ayuda=""):
+    """Slider a todo el ancho con la etiqueta encima y el valor visible."""
+    with solara.Column(gap="0px", classes=["param"]):
+        solara.HTML(tag="div", unsafe_innerHTML=(
+            f'<div class="param-cab"><span>{html.escape(etiqueta)}</span>'
+            f'<span class="param-valor">{html.escape(formato.format(valor))}</span></div>'
+        ))
+        clase = solara.SliderInt if isinstance(paso, int) else solara.SliderFloat
+        clase("", value=valor, on_value=on_valor, min=minimo, max=maximo, step=paso,
+              thumb_label=False)
+        if ayuda:
+            solara.HTML(tag="div", unsafe_innerHTML=f'<div class="param-ayuda">{html.escape(ayuda)}</div>')
+
+
+@solara.component
+def PanelParametros(valores, aplicados):
+    def cambiar(nombre, valor):
+        valores.set({**valores.value, nombre: valor})
+
+    def cambiar_semilla(texto):
+        try:
+            cambiar("rng", int(texto))
+        except ValueError:
+            cambiar("rng", None)
+
+    solara.HTML(tag="div", unsafe_innerHTML=CSS_PANEL)
+    solara.InputText("Semilla (vacío = aleatoria)", value=str(valores.value["rng"] or ""),
+                     on_value=cambiar_semilla, continuous_update=False)
+    for grupo, params in GRUPOS:
+        solara.HTML(tag="div", unsafe_innerHTML=f'<div class="grupo">{html.escape(grupo)}</div>')
+        for nombre, etiqueta, minimo, maximo, paso, _, formato, ayuda in params:
+            valor = valores.value[nombre]
+            if isinstance(valor, bool):
+                with solara.Column(gap="0px", classes=["param"]):
+                    solara.Checkbox(label=etiqueta, value=valor,
+                                    on_value=lambda v, n=nombre: cambiar(n, v))
+                    solara.HTML(tag="div",
+                                unsafe_innerHTML=f'<div class="param-ayuda">{html.escape(ayuda)}</div>')
+            else:
+                Deslizador(etiqueta, valor, lambda v, n=nombre: cambiar(n, v),
+                           minimo, maximo, paso, formato, ayuda)
+    if valores.value != aplicados.value:
+        solara.Warning("Hay cambios sin aplicar: pulsa RESET para reiniciar con estos parámetros.",
+                       dense=True)
+
+
+# ----------------------------------------------------------------------
+# Página
+# ----------------------------------------------------------------------
+@solara.component
+def Page():
+    inicial = solara.use_memo(lambda: ModeloPFOF(**DEFECTO), [])   # un modelo por sesión
+    model = solara.use_reactive(inicial)
+    valores = solara.use_reactive(dict(DEFECTO))
+    aplicados = solara.use_reactive(dict(DEFECTO))
+    pausa = solara.use_reactive(100)
+    refresco = solara.use_reactive(1)
+    hilos = solara.use_reactive(False)
+    pestana = solara.use_reactive(0)
+
+    # Cada RESET crea un modelo nuevo con los valores del panel
+    solara.use_effect(lambda: aplicados.set(dict(valores.value)), [model.value])
+
+    solara.Title("Simulación PFOF")
+    with solara.AppBar():
+        solara.AppBarTitle("Simulación PFOF")
+
+    with solara.Sidebar(), solara.Column():
+        with solara.Card("Simulación"):
+            ModelController(model, model_parameters=valores, play_interval=pausa,
+                            render_interval=refresco, use_threads=hilos)
+            solara.HTML(tag="div", unsafe_innerHTML=CSS_PANEL + '<div class="controles"></div>')
+            Deslizador("Pausa entre steps", pausa.value, pausa.set, 1, 500, 10, "{:d} ms")
+            Deslizador("Steps por refresco", refresco.value, refresco.set, 1, 50, 1, "{:d}",
+                       "Súbelo para avanzar más rápido redibujando menos.")
+        with solara.Card("Parámetros"):
+            PanelParametros(valores, aplicados)
+
+    m = model.value
+    with solara.v.Tabs(v_model=pestana.value, on_v_model=pestana.set):
+        solara.v.Tab(children=["Mercado"])
+        solara.v.Tab(children=["Mensajes y detalle"])
+
+    Resumen(m)
+    if pestana.value == 0:
+        with solara.Columns([1, 1]):
+            Precios(m)
+            Volumen(m)
+        with solara.Columns([1, 1]):
+            Coste(m)
+            Reparto(m)
+        with solara.Columns([1, 1]):
+            Creador(m)
+            solara.Div()
+    else:
+        with solara.Columns([1, 1]):
+            UltimasOperaciones(m)
+            FlujoMensajes(m)
+        with solara.Columns([1, 1]):
+            MensajesPorStep(m)
+            Posiciones(m)

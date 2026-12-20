@@ -755,12 +755,34 @@ Tres tests comprueban esta identidad: sin informados, con informados y con PFOF.
 
 ### 8.1 Interfaz interactiva (`app.py`)
 
-Se construye con `SolaraViz`, el componente de visualización de Mesa, y se lanza con
-`uv run solara run app.py`. Todos los parámetros de las tres fases se ajustan con controles en
-la barra lateral.
+Es una página de Solara que se lanza con `uv run solara run app.py`. Reutiliza el
+controlador de Mesa (`ModelController`: botones Reset, Play/Pause y Step), pero la página y el
+panel de parámetros son propios. El panel por defecto de `SolaraViz` ponía la etiqueta y el
+slider en la misma línea: con etiquetas largas el slider se quedaba en unos pocos píxeles, y
+además no mostraba el valor elegido.
 
-- **Tarjeta de resumen**: parámetros en uso y valores actuales. Con PFOF añade el coste de cada
-  canal, el beneficio del internalizador y los ingresos del bróker.
+![Interfaz de la simulación: barra lateral con controles y parámetros, y pestaña Mercado tras 200 steps con los valores por defecto](img/interfaz.png)
+
+*Figura 1. Interfaz completa con los valores por defecto (semilla 42) tras 200 steps.*
+
+**Barra lateral:**
+
+- **Simulación**: Reset, Play/Pause y Step; pausa entre steps y cuántos steps se avanzan en
+  cada refresco (con 50, cada clic en Step avanza 50 steps).
+- **Parámetros**, agrupados por fase: *Mercado*, *Información asimétrica (fase 2)* y *Pago por
+  flujo de órdenes (fase 3)*.
+  - Cada slider ocupa todo el ancho, con la etiqueta encima y el valor actual a la derecha en
+    su unidad (€, €/acción o %).
+  - Debajo de cada parámetro hay una línea que explica qué hace.
+  - Los cambios no se aplican hasta pulsar **Reset**, que crea un modelo nuevo. Mientras haya
+    cambios sin aplicar, aparece un aviso al final del panel.
+  - Cada sesión del navegador tiene su propio modelo: dos pestañas abiertas no se interfieren.
+
+**Área principal:**
+
+- **Tarjeta de resumen** (en las dos pestañas): parámetros del modelo en marcha y valores
+  actuales. Con PFOF añade el coste de cada canal, el beneficio del internalizador y los
+  ingresos del bróker.
 - **Pestaña Mercado**:
   - Precios: valor real, estimación del creador, banda de margen de la bolsa y operaciones
     (▲ compra y ▼ venta en bolsa, ◇ informados, ○ internalizadas).
@@ -768,11 +790,20 @@ la barra lateral.
   - Sobrecoste medio del particular: total, por canal y comparado con el margen de la bolsa.
   - Quién gana y quién pierde: particulares, informados, creador, internalizador y bróker.
   - Beneficio e inventario del creador de mercado.
-- **Pestaña Detalle**:
+- **Pestaña Mensajes y detalle**:
   - Últimas operaciones, indicando si fueron en bolsa o fuera.
   - Flujo de mensajes en vivo (OUCH, ITCH y FIX), con origen → destino y contenido.
   - Mensajes por step y por protocolo.
   - Posición neta de cada inversor.
+
+Las gráficas de precios, volumen y mensajes muestran los últimos 150 steps; las de coste,
+reparto y creador, toda la simulación.
+
+**Capturas de esta memoria.** Las figuras de las secciones 9 a 11 son capturas reales de la
+interfaz. Todas usan la semilla 42 y se regeneran con `scripts/capturas.py`, que abre la app en
+Chrome, ajusta los parámetros y avanza la simulación. Cada captura es **una sola simulación**,
+así que sirve para ver la dinámica; las cifras de referencia son las medias de las tablas,
+calculadas con 5 semillas y 500 steps.
 
 ### 8.2 Experimentos por lotes (`experimentos.py`)
 
@@ -825,6 +856,33 @@ Salida de `uv run python experimentos.py --fase 1` (5 semillas × 500 steps, 50 
    misma semilla.** Los particulares no reaccionan al precio: deciden igual con cualquier
    margen, así que con la misma semilla hacen exactamente las mismas operaciones. Esto
    confirma la reproducibilidad, pero también muestra una limitación del modelo.
+
+**En la interfaz.** La figura 2 es la pestaña Mercado con los valores por defecto (50
+particulares, margen 0,05 €, sin informados ni PFOF) tras 200 steps.
+
+![Fase 1 en la interfaz: precios, volumen, coste, reparto y creador de mercado tras 200 steps](img/fase1_mercado.png)
+
+*Figura 2. Fase 1 (valores por defecto, semilla 42, 200 steps).*
+
+- **Precios.** El valor real salta tres veces (steps 19, 92 y 115) y acaba en 99,50 €. En el
+  mismo step de cada salto, el creador vuelve a cotizar a `V ± 0,05`. Por eso las compras (▲)
+  van siempre pegadas al borde superior de la banda y las ventas (▼) al inferior: nadie opera
+  nunca a un precio "viejo".
+- **Volumen.** Compras y ventas son simétricas y sin tendencia: los particulares deciden al
+  azar, sin mirar el precio.
+- **Sobrecoste del particular.** Es una línea plana en exactamente 0,050 €, que coincide con el
+  margen: es el resultado 1 de la tabla, visto en directo.
+- **Quién gana y quién pierde.** Los particulares pierden a ritmo constante: 267 € en 200
+  steps, es decir, 0,05 € × 5 340 acciones. El creador gana el margen de forma igual de
+  regular, pero sufre dos escalones hacia abajo en los steps 92 y 115.
+- **Creador de mercado.** La gráfica explica esos escalones. En esos steps el creador tenía
+  inventario positivo (zona gris por encima de cero) y el valor cayó 0,50 €: pierde
+  `inventario × 0,50`. Acaba con +162,50 €, que son los 267 € del margen menos 104,50 € de
+  revalorización del inventario. Esa segunda parte es el riesgo de inventario de la tabla:
+  en otra semilla podría haber sido una ganancia.
+
+En la pestaña de detalle se cuentan 966 operaciones y 4 264 mensajes: unos 4,4 mensajes por
+operación, entre órdenes y confirmaciones privadas (OUCH) y difusiones públicas (ITCH).
 
 **Conclusión de la fase 1:** en un mercado donde nadie tiene información privada, el margen es
 una transferencia pura del particular al creador, y el único riesgo del creador es el
@@ -881,6 +939,39 @@ Salida de `uv run python experimentos.py --fase 2` (5 semillas × 500 steps, 50 
    10 informados el efecto es extremo (en una prueba, el creador perdió más de 40 000 € en
    1 000 steps). Por eso el modelo usa `p_reaccion = 0,3` por defecto. El margen adaptativo
    también amortigua estas oscilaciones.
+
+**En la interfaz.** La figura 3 es el escenario de la fila "10 informados, adaptativo": se
+desmarca *El creador conoce el valor real*, se marca *Margen adaptativo* y se ponen 10
+informados. Captura tras 300 steps.
+
+![Fase 2 en la interfaz: 10 informados, creador que estima el valor y margen adaptativo](img/fase2_mercado.png)
+
+*Figura 3. Fase 2 (10 informados, creador que estima, margen adaptativo; semilla 42, 300 steps).*
+
+- **Precios.** En la ventana visible, el valor real salta en los steps 184, 239, 256 y 273. La
+  estimación del creador (línea discontinua) ya no salta con él: va detrás, a escalones de
+  `impacto · D`. Los rombos de los informados se concentran en los steps siguientes a cada
+  salto. En los steps 239 y 256 el valor baja y todas sus operaciones son ventas; en el 273
+  sube y la mayoría son compras. Lo que siguen es la diferencia entre el valor y la
+  estimación, no el salto en sí. En el 184, el valor baja a 98,50 € y venden; la estimación
+  cae por debajo del valor (98,12 € en el step 187), y entonces compran para devolverla
+  arriba. Es la oscilación del punto 6, en pequeño. En unos pocos steps, la estimación queda
+  dentro del margen alrededor del valor y los informados dejan de operar. Al final, la
+  estimación es 97,95 € frente a un valor de 98,00 €, y el error medio de toda la simulación
+  es 0,15 €.
+- **Margen.** La banda es mucho más ancha que en la fase 1. El margen se mueve entre 0,10 € y
+  0,35 €: sube con cada racha de flujo unilateral y baja poco a poco cuando el flujo se
+  equilibra. Su media en esta simulación es 0,187 €, casi cuatro veces el margen base.
+- **Sobrecoste del particular.** Tras un arranque brusco se estabiliza en torno a 0,18 €
+  (0,183 € al final), mientras el margen de la bolsa oscila alrededor. Los particulares
+  pagan el margen ensanchado aunque ellos no hayan causado el ensanchamiento.
+- **Quién gana y quién pierde.** Los particulares pierden 1 522,50 €. El creador gana
+  1 075,40 € y los informados 319,60 €: el creador adaptativo se queda la mayor parte y deja a
+  los informados una ganancia pequeña. Con margen fijo sería al revés: la tabla muestra que,
+  con 10 informados, el creador perdería unos 1 800 €.
+- **Creador de mercado.** Su beneficio crece de forma bastante regular, pero acumula
+  inventario (+205 acciones al final). El valor ha caído de 100 € a 98 €, y en cada caída los
+  informados le venden antes de que él ajuste la cotización.
 
 **Conclusión de la fase 2:** cuando hay información asimétrica, el margen deja de ser una
 transferencia pura y pasa a ser un **seguro contra la selección adversa**, que pagan sobre todo
@@ -944,6 +1035,111 @@ las dos tablas). Solo cambia cómo se reparte el excedente entre clientes e inte
    que esta siga funcionando.
 7. **Los informados también pierden con el PFOF** (575 € → 93 €), porque el margen más ancho
    les deja menos oportunidades. El precio sigue estimándose bien (error ≈ 0,12–0,17 €).
+
+**En la interfaz: 50 % de clientes del bróker.** La figura 4 parte exactamente del escenario
+de la figura 3 (misma semilla, mismos saltos del valor real), con la *Cuota de clientes del
+bróker* al 50 %, mejora de 0,01 € y pago de 0,01 €/acción. Captura tras 300 steps.
+
+![Fase 3 en la interfaz: 50 % de los particulares son clientes del bróker con PFOF](img/fase3_mercado.png)
+
+*Figura 4. Fase 3 con un 50 % de cuota PFOF (mismo escenario que la figura 3; semilla 42,
+300 steps).*
+
+- **Precios.** Aparecen los círculos magenta de las operaciones internalizadas. Están justo
+  dentro de los bordes de la banda, un céntimo mejor que la cotización de la bolsa. Son 766
+  operaciones fuera de bolsa frente a 952 en bolsa.
+- **Volumen.** La línea magenta son las acciones internalizadas en cada step. Las barras de la
+  bolsa son más bajas que en la figura 3, porque la mitad de los particulares ya no pasa por
+  ella.
+- **Sobrecoste del particular.** Las líneas de los clientes del bróker y de la bolsa van casi
+  superpuestas y acaban en el mismo valor, 0,213 €. En una sola simulación, la mejora de
+  0,01 € queda tapada por el ruido: el coste se mide contra el valor real, y depende sobre
+  todo de quién opera justo después de un salto, cuando la cotización todavía está mal. La
+  diferencia aparece al promediar semillas (0,206 € frente a 0,223 € en la tabla). Lo que sí
+  se ve claro es la comparación con la figura 3: el coste medio de todos los particulares
+  sube de 0,183 € a 0,213 € (+16 %), y el margen medio de la bolsa de 0,187 € a 0,214 €.
+- **Quién gana y quién pierde.** Ahora el mayor ganador es el internalizador (+946,08 €),
+  aunque solo trata con la mitad del flujo minorista. El creador cae de 1 075 € a 560 € y los
+  informados de 320 € a 175 €. El bróker cobra 42,78 €: con un pago de 0,01 €/acción se queda
+  una parte mínima de lo que gana el internalizador.
+
+La figura 5 es la pestaña *Mensajes y detalle* de la misma simulación, y muestra la
+comunicación de la [sección 6](#6-comunicación-protocolos-ouch-itch-y-fix) en funcionamiento.
+
+![Fase 3, pestaña Mensajes y detalle: últimas operaciones, flujo de mensajes FIX, mensajes por step y posiciones](img/fase3_detalle.png)
+
+*Figura 5. Pestaña Mensajes y detalle de la simulación de la figura 4, en el step 300.*
+
+- **Últimas operaciones.** En el step 300 se ve la mejora de precio con la misma cotización:
+  - En bolsa, los particulares 30 y 34 compran a 98,06 € y los 48, 49 y 51 venden a 97,72 €.
+  - Los clientes del bróker compran al internalizador a 98,05 € y le venden a 97,73 €:
+    exactamente un céntimo mejor en cada lado.
+- **Flujo de mensajes.** Se lee de abajo arriba y es la ruta FIX del diagrama de secuencia:
+  1. El bróker reenvía al internalizador las órdenes de sus clientes (`EnterOrder`, órdenes
+     #1708 a #1717).
+  2. El internalizador confirma cada una al bróker (`Executed`), y el bróker la reenvía al
+     cliente firmada con su propio nombre.
+  3. El último mensaje es `PagoFlujo`: 0,34 € por las 34 acciones del step (8 + 6 + 7 + 3 +
+     9 + 1), es decir, 0,01 €/acción.
+  
+  Ninguno de estos mensajes llega a la bolsa ni al feed ITCH: el creador no ve ese flujo.
+- **Mensajes por step.** La parte verde (FIX) ya supone el 43 % del total: 3 340 de 7 748
+  mensajes. Por la bolsa pasan muchos menos mensajes que en la figura 3: 4 408 entre OUCH e
+  ITCH, frente a 7 740.
+- **Posiciones.** Los informados (azul petróleo) están en el lado vendedor: el valor ha caído
+  de 100 € a 98 € y su información les ha llevado a vender.
+
+**En la interfaz: todos los particulares son clientes del bróker.** La figura 6 es el mismo
+escenario con la cuota al 100 %.
+
+![Fase 3 con el 100 % de los particulares en PFOF: en la bolsa solo quedan los informados](img/fase3_total.png)
+
+*Figura 6. Fase 3 con un 100 % de cuota PFOF (semilla 42, 300 steps).*
+
+- **Hasta el primer salto (step 65), todo parece ir bien.** Sin saltos los informados no
+  operan, a la bolsa no llega ninguna orden, el margen se queda en el base (0,05 €) y los
+  particulares pagan 0,04 € (margen − mejora). Es el escenario que se usa para defender el
+  PFOF.
+- **Con el primer salto, el margen se dispara.** Todo el flujo que recibe la bolsa es
+  informado: el creador solo opera 25 veces en toda la simulación, y siempre contra un
+  informado, y en los pocos steps que siguen a cada salto. Su desequilibrio es totalmente
+  unilateral, así que el margen sube a 0,45 € en el mismo step 65. A partir de ahí ya no
+  vuelve al margen base: oscila entre 0,15 € y 0,45 €, con un pico en cada salto.
+- **Los precios dejan de seguir al valor.** La estimación solo se mueve cuando operan los
+  informados, y estos solo operan si la diferencia supera el margen. Con un margen tan ancho,
+  la estimación se queda lejos del valor durante muchos steps: entre los steps 195 y 225
+  cotiza alrededor de 98,70 € con un valor de 98,50 €. El internalizador copia esas
+  cotizaciones, y los particulares compran caro y venden barato respecto al valor real.
+- **Sobrecoste.** Sube de 0,04 € a 0,22 €, más que en la figura 4, aunque ahora *todas* las
+  órdenes tienen mejora de precio.
+- **Quién gana y quién pierde.** El internalizador gana 1 633,86 € y el bróker 83,13 €. El
+  creador pierde 173,26 €: su gráfica es casi una escalera hacia abajo, porque casi cada
+  racha de operaciones con los informados le cuesta dinero. Solo recupera algo cuando un
+  salto posterior revaloriza el inventario que le han dejado.
+
+Es la fila del 100 % de la tabla, vista en una sola simulación: la bolsa deja de funcionar
+como mecanismo de descubrimiento de precios, y el internalizador sigue cobrando sobre unos
+precios de referencia cada vez peores.
+
+**Las cuatro capturas juntas.** Semilla 42. La fase 1 se capturó con 200 steps y las demás con
+300. Las de las fases 2 y 3 comparten los saltos del valor real (steps 65, 95, 184, 239, 256 y
+273).
+
+| Captura | Coste medio particular | Margen medio bolsa | Pérdida particulares | Informados | Creador | Internalizador | Bróker | Mensajes (OUCH / ITCH / FIX) |
+|---------|------:|------:|---------:|------:|--------:|---------:|------:|----------------------|
+| Fig. 2: fase 1             | 0,050 | 0,050 | 267,00   | —      | 162,50   | —        | —     | 3 098 / 1 166 / 0     |
+| Fig. 3: fase 2             | 0,183 | 0,187 | 1 522,50 | 319,60 | 1 075,40 | —        | —     | 5 655 / 2 085 / 0     |
+| Fig. 4: fase 3, 50 % PFOF  | 0,213 | 0,214 | 1 771,32 | 174,76 | 560,20   | 946,08   | 42,78 | 3 156 / 1 252 / 3 340 |
+| Fig. 6: fase 3, 100 % PFOF | 0,220 | 0,229 | 1 829,49 | 63,26  | −173,26  | 1 633,86 | 83,13 | 375 / 325 / 6 376     |
+
+Las cuatro capturas cuentan la historia del proyecto en orden:
+
+1. Sin información privada, el margen es una transferencia fija del particular al creador.
+2. Con informados, el margen se convierte en un seguro que pagan los particulares.
+3. Con PFOF, ese seguro lo cobra cada vez más el internalizador, y no el creador, mientras el
+   coste del particular sigue subiendo.
+4. Si todo el flujo minorista sale de la bolsa, el creador pierde dinero y los precios de
+   referencia se degradan.
 
 **Conclusión de la fase 3:** el efecto del PFOF sobre los particulares no tiene un signo fijo.
 Depende de dos cosas:
